@@ -18,7 +18,7 @@ One radiologist outline from each LIDC-IDRI scan that has one, 878 in all. A scr
 | Median error for nodules below the diagonal | 43 HU |
 | Median error for nodules above it | 9 HU |
 
-These were drawn at 4.4x to 9.6x zoom. At 1.5x to 4x it was 248 of 878 over 50 HU, and with other pan positions 251 of 877.
+These were drawn at 4.4x to 9.6x zoom. At 1.5x to 4x it was 248 of 878 over 50 HU, and with new zooms and pan positions from the first range 251 of 877.
 
 ## The fix
 
