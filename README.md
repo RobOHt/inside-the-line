@@ -1,6 +1,6 @@
 # Inside the Line
 
-The contour tool in the public [altis-labs fork of cornerstoneTools](https://github.com/altis-labs/cornerstoneTools) reads HU statistics from the wrong pixels. Upstream corrected the function in January 2020, six weeks after the fork branched off, and the correction never came across.
+The contour tool in the public [altis-labs fork of cornerstoneTools](https://github.com/altis-labs/cornerstoneTools) reads HU statistics from the wrong pixels, and how wrong depends on where the contour sits in the image. Upstream corrected most of it in January 2020, six weeks after the fork branched off, and the correction never came across. One more bug in the same function is still in upstream today.
 
 **Live page: https://roboht.github.io/inside-the-line/** Pick a real CT slice, move the radiologist's outline or draw your own, and compare the fork as it is today with the same fork plus the fix.
 
@@ -12,25 +12,24 @@ One radiologist outline from each LIDC-IDRI scan that has one, 878 in all. A scr
 
 | | Outlines |
 |---|---|
-| Mean HU off by more than 20 | 472 of 878 |
-| Mean HU off by more than 50 | 267 of 878 |
-| Mean HU off by more than 100 | 133 of 878 |
-| Median error, left half of the image | 41 HU |
-| Median error, right half of the image | 12 HU |
-| Different minimum HU | 615 of 878 |
+| Mean HU off by more than 20 | 470 of 878 |
+| Mean HU off by more than 50 | 257 of 878 |
+| Mean HU off by more than 100 | 114 of 878 |
+| Median error for nodules below the diagonal | 43 HU |
+| Median error for nodules above it | 9 HU |
 
-A second run with other zoom levels and pan positions gave 270 of 877 over 50 HU.
+These were drawn at 4.4x to 9.6x zoom. At 1.5x to 4x it was 248 of 878 over 50 HU, and with other pan positions 251 of 877.
 
 ## The fix
 
-* [`fix/contour-hu-stats`](https://github.com/altis-labs/cornerstoneTools/compare/master...RobOHt:cornerstoneTools:fix/contour-hu-stats) is upstream's commit with its author kept, plus ten tests. Eight of them fail on master and all pass with the fix.
-* [`fix/contour-hu-stats-pixel-centres`](https://github.com/RobOHt/cornerstoneTools/tree/fix/contour-hu-stats-pixel-centres) also reads whole pixels at their centres. Upstream does not do this either. Without it, 123 of 878 outlines are more than 50 HU from the mean of the pixels whose centre is inside.
+* [`fix/contour-hu-stats`](https://github.com/altis-labs/cornerstoneTools/compare/master...RobOHt:cornerstoneTools:fix/contour-hu-stats) has upstream's commit with its author kept, and one more line for rows that pass exactly through a point of the outline. Upstream still has that bug. Drawn at exactly 2x with upstream's fix alone, 757 of 878 lost more than half of their pixels, which is close to the worst case because these outlines have a point on nearly every row. Of the 17 new tests 13 fail on master, 4 fail with upstream's fix alone, and all pass on the branch.
+* [`fix/contour-hu-stats-pixel-centres`](https://github.com/RobOHt/cornerstoneTools/tree/fix/contour-hu-stats-pixel-centres) also reads whole pixels at their centres. Without it, 130 of 878 outlines are more than 50 HU from the mean of the pixels whose centre is inside.
 
-The repository's own 312 tests pass on master, and they pass on both branches together with the new ones, 322 and 323. The fork no longer ships jest, so I ran them with jest 29 and `canvas` installed beside it.
+The repository's own 312 tests pass on master, and they pass on both branches together with the new ones, 329 and 330. The fork no longer ships jest, so I ran them with jest 29 and `canvas` installed beside it.
 
 ## What this does not say
 
-I can see the public fork and not Nota, so I do not know whether anybody sees these numbers. It has nothing to do with IPRO. Lengths, areas, the ellipse tool and the segmentation scissors do not use this function. The page is not connected with Altis Labs and is not for clinical use.
+I can see the public fork and not Nota, so I do not know whether anybody sees these numbers. The fork hides the box with these statistics by default, and still works them out and stores them with every contour. It has nothing to do with IPRO. Lengths, areas, the ellipse tool and the segmentation scissors do not use this function. The page is not connected with Altis Labs and is not for clinical use.
 
 ## Run it again
 
@@ -45,14 +44,14 @@ The measurement needs about 500 MB of CT slices. `study/data/sample.json` lists 
 ```bash
 python3 study/fetch.py study/data/sample.json dcm
 uv run --with pydicom --with numpy python study/to_raw.py study/data/sample.json dcm site/raw
-cp study/draw.html docs/lib/*.js site/
-node study/measure.cjs site results.json     # about 50 seconds with six browsers
+cp study/draw.html study/tools-U.js docs/lib/*.js site/
+node study/measure.cjs site results.json     # under a minute with six browsers
 uv run --with numpy python study/analyse.py results.json site/raw
 ```
 
 `measure.cjs` and `uat.cjs` use [playwright-core](https://www.npmjs.com/package/playwright-core) with WebKit. `study/sample.py` holds the sampling rule, committed before the first measurement.
 
-`docs/lib/tools-A.js` is altis-labs master at `756e8f8e`, `tools-B.js` the first branch and `tools-C.js` the second, each built with the repository's own webpack config.
+`docs/lib/tools-A.js` is altis-labs master at `756e8f8e`, `tools-B.js` the first branch and `tools-C.js` the second, each built with the repository's own webpack config. `study/tools-U.js` is master with upstream's commit and nothing else.
 
 ## Sources
 

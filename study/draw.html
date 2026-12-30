@@ -5,16 +5,19 @@
 const el=document.getElementById('v'),T=cornerstoneTools;let tool;
 T.external.cornerstone=cornerstone;T.external.cornerstoneMath=cornerstoneMath;T.external.Hammer=Hammer;
 T.init({showSVGCursors:false});cornerstone.enable(el);
-// Nobody zooms to exactly 8x with the picture on the pixel grid. Seeded by the case number:
-// the lesion fills 32 to 48% of the view (zoom 1.5x to 9.6x), and the pan is off by part of a pixel.
+// How the scan sits on the screen when the outline is drawn, by ?view=
+//   fit  the lesion fills 32 to 48% of the view, at most 9.6x, and the pan is off by part of a pixel (seeded)
+//   low  the same, with a zoom between 1.5x and 4x
+//   2x   exactly 2x with the pixel grid on the screen grid, so vertices share rows with pixels
+const VIEW=new URLSearchParams(location.search).get('view')||'fit';
 const SEED=+(new URLSearchParams(location.search).get('seed')||0);
 const rnd=(i,k)=>{let h=Math.imul(i+1+SEED*100003,2654435761)^Math.imul(k+1,1597334677);h=Math.imul(h^h>>>15,2246822519);h=Math.imul(h^h>>>13,3266489917);return((h^h>>>16)>>>0)/4294967296};
-const scaleOf=m=>{const w=i=>Math.max(...m.pts.map(p=>p[i]))-Math.min(...m.pts.map(p=>p[i]))+1;return Math.min(8,Math.max(1.5,.4*768/Math.max(w(0),w(1))))*(.8+.4*rnd(m.i,0))};
+const scaleOf=m=>{if(VIEW==='2x')return 2;if(VIEW==='low')return 1.5+2.5*rnd(m.i,0);const w=i=>Math.max(...m.pts.map(p=>p[i]))-Math.min(...m.pts.map(p=>p[i]))+1;return Math.min(8,Math.max(1.5,.4*768/Math.max(w(0),w(1))))*(.8+.4*rnd(m.i,0))};
 async function show(m,scale){
   const hu=new Int16Array(await (await fetch('raw/'+m.i+'.i16')).arrayBuffer());let lo=1e9,hi=-1e9;for(const x of hu){if(x<lo)lo=x;if(x>hi)hi=x}
   const image={imageId:'x:'+m.i,minPixelValue:lo,maxPixelValue:hi,slope:1,intercept:0,windowCenter:-500,windowWidth:1500,getPixelData:()=>hu,rows:m.rows,columns:m.cols,height:m.rows,width:m.cols,color:false,columnPixelSpacing:m.spacing[1],rowPixelSpacing:m.spacing[0],sizeInBytes:hu.byteLength};
   const cx=(Math.min(...m.pts.map(p=>p[0]))+Math.max(...m.pts.map(p=>p[0]))+1)/2,cy=(Math.min(...m.pts.map(p=>p[1]))+Math.max(...m.pts.map(p=>p[1]))+1)/2;
-  const vp=cornerstone.getDefaultViewportForImage(el,image);vp.scale=scale;vp.translation={x:m.cols/2-cx+rnd(m.i,1),y:m.rows/2-cy+rnd(m.i,2)};
+  const vp=cornerstone.getDefaultViewportForImage(el,image);vp.scale=scale;vp.translation=VIEW==='2x'?{x:Math.round(m.cols/2-cx),y:Math.round(m.rows/2-cy)}:{x:m.cols/2-cx+rnd(m.i,1),y:m.rows/2-cy+rnd(m.i,2)};
   cornerstone.displayImage(el,image,vp);
   if(!tool){T.addTool(T.FreehandRoiTool);T.setToolActive('FreehandRoi',{mouseButtonMask:1});tool=T.getToolForElement(el,'FreehandRoi');
     tool.setStyle({lineWidth:{selected:2,active:2,passive:1},handleSize:{selected:3,active:3,passive:2}});tool.setCurrentRoi({id:1,color:'#0f0'});tool.setToolRoiStates({selectedContourToolRoiId:1,visibleToolRoiIds:[1]});tool.setOnContourDoubleClicked(()=>{});}
