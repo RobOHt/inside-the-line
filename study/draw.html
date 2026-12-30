@@ -1,0 +1,28 @@
+<!doctype html><meta charset=utf8><body style="margin:0;background:#000"><div id=v style="width:768px;height:768px"></div>
+<script src=hammer.js></script><script src=cornerstone.min.js></script><script src=cornerstoneMath.min.js></script>
+<script>document.write('<script src=tools-'+(new URLSearchParams(location.search).get('v')||'A')+'.js><\/script>')</script>
+<script>
+const el=document.getElementById('v'),T=cornerstoneTools;let tool;
+T.external.cornerstone=cornerstone;T.external.cornerstoneMath=cornerstoneMath;T.external.Hammer=Hammer;
+T.init({showSVGCursors:false});cornerstone.enable(el);
+// Nobody zooms to exactly 8x with the picture on the pixel grid. Seeded by the case number:
+// the lesion fills 32 to 48% of the view (zoom 1.5x to 9.6x), and the pan is off by part of a pixel.
+const rnd=(i,k)=>{let h=Math.imul(i+1,2654435761)^Math.imul(k+1,1597334677);h=Math.imul(h^h>>>15,2246822519);h=Math.imul(h^h>>>13,3266489917);return((h^h>>>16)>>>0)/4294967296};
+const scaleOf=m=>{const w=i=>Math.max(...m.pts.map(p=>p[i]))-Math.min(...m.pts.map(p=>p[i]))+1;return Math.min(8,Math.max(1.5,.4*768/Math.max(w(0),w(1))))*(.8+.4*rnd(m.i,0))};
+async function show(m,scale){
+  const hu=new Int16Array(await (await fetch('raw/'+m.i+'.i16')).arrayBuffer());let lo=1e9,hi=-1e9;for(const x of hu){if(x<lo)lo=x;if(x>hi)hi=x}
+  const image={imageId:'x:'+m.i,minPixelValue:lo,maxPixelValue:hi,slope:1,intercept:0,windowCenter:-500,windowWidth:1500,getPixelData:()=>hu,rows:m.rows,columns:m.cols,height:m.rows,width:m.cols,color:false,columnPixelSpacing:m.spacing[1],rowPixelSpacing:m.spacing[0],sizeInBytes:hu.byteLength};
+  const cx=(Math.min(...m.pts.map(p=>p[0]))+Math.max(...m.pts.map(p=>p[0]))+1)/2,cy=(Math.min(...m.pts.map(p=>p[1]))+Math.max(...m.pts.map(p=>p[1]))+1)/2;
+  const vp=cornerstone.getDefaultViewportForImage(el,image);vp.scale=scale;vp.translation={x:m.cols/2-cx+rnd(m.i,1),y:m.rows/2-cy+rnd(m.i,2)};
+  cornerstone.displayImage(el,image,vp);
+  if(!tool){T.addTool(T.FreehandRoiTool);T.setToolActive('FreehandRoi',{mouseButtonMask:1});tool=T.getToolForElement(el,'FreehandRoi');
+    tool.setStyle({lineWidth:{selected:2,active:2,passive:1},handleSize:{selected:3,active:3,passive:2}});tool.setCurrentRoi({id:1,color:'#0f0'});tool.setToolRoiStates({selectedContourToolRoiId:1,visibleToolRoiIds:[1]});tool.setOnContourDoubleClicked(()=>{});}
+  T.clearToolState(el,'FreehandRoi');
+  return m.pts.map(p=>{const c=cornerstone.pixelToCanvas(el,{x:p[0]+.5,y:p[1]+.5});return[Math.round(c.x),Math.round(c.y)]});
+}
+async function read(){const d=(T.getToolState(el,'FreehandRoi')||{data:[]}).data;for(let k=0;k<60&&d[0]&&!d[0].active&&d[0].invalidated;k++){cornerstone.updateImage(el);await new Promise(requestAnimationFrame)}if(d.length!==1||d[0].active||!d[0].meanStdDev)return{error:'n='+d.length+' active='+(d[0]&&d[0].active)};
+  const s=d[0].meanStdDev;return{count:s.count,mean:s.mean,sd:s.stdDev,min:s.min,max:s.max,area:d[0].area,points:d[0].handles.points.map(p=>[p.x,p.y])}}
+async function given(m,points,scale){await show(m,scale);const hs=points.map(p=>({x:p[0],y:p[1],highlight:true,active:true}));hs.forEach((h,i)=>h.lines=[hs[(i+1)%hs.length]]);
+  T.addToolState(el,'FreehandRoi',{visible:true,active:false,invalidated:true,roi:{id:1,color:'#0f0'},handles:{points:hs,textBox:{}},canComplete:false});
+  const r=await read();delete r.points;return r}
+</script>
