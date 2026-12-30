@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Inside the Line</title>
+<meta name="description" content="A contour in the altis-labs fork of cornerstoneTools reads HU from the wrong pixels. Draw one and see.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%2314171a'/><path d='M8 12c3-7 14-6 16 1s-4 13-10 11S5 18 8 12z' fill='none' stroke='%23efefef' stroke-width='2.5'/></svg>">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <p class="who">Robin Zhong, December 2026. <a href="https://github.com/RobOHt/inside-the-line">Code and data</a></p>
+  <h1>The same outline reads different HU on the left and the right of the image</h1>
+  <p class="lead">The public <a href="https://github.com/altis-labs/cornerstoneTools">altis-labs fork of cornerstoneTools</a> decides which pixels are inside a contour with a function that upstream corrected in January 2020. The fork branched off six weeks before that. Below is a real CT slice with a radiologist's outline, read by the fork as it is on GitHub today and by the same fork with the fix.</p>
+</header>
+
+<main>
+<section class="bench" aria-label="Try it">
+  <div class="stage">
+    <div class="bar">
+      <label>Scan <select id="case"></select></label>
+      <button id="draw" type="button">Draw your own</button>
+      <button id="reset" type="button">Radiologist's outline</button>
+    </div>
+    <div id="view" class="view"><div id="el"></div><canvas id="marks" aria-hidden="true"></canvas><p id="hint" hidden></p></div>
+    <div class="bar zoom">
+      <button id="out" type="button" aria-label="Zoom out">−</button><button id="in" type="button" aria-label="Zoom in">+</button>
+      <span class="key"><i class="missed"></i>inside, not counted</span><span class="key"><i class="extra"></i>outside, counted</span>
+    </div>
+  </div>
+  <div class="read">
+    <h2>What the tool reports</h2>
+    <div class="scroll"><table id="stats">
+      <thead><tr><th scope="col"></th>
+        <th scope="col"><button type="button" class="pick" data-b="A" aria-pressed="true">Fork today</button></th>
+        <th scope="col"><button type="button" class="pick" data-b="B" aria-pressed="false">2020 fix</button></th>
+        <th scope="col"><button type="button" class="pick" data-b="C" aria-pressed="false">Pixel centres too</button></th></tr></thead>
+      <tbody></tbody>
+    </table></div>
+    <p class="small">Choose a column to see its pixels on the scan. All three numbers come from the real library, built three times and running in this page. Area is worked out separately and was always right.</p>
+    <h2>Move the outline</h2>
+    <p class="small">Each square shows how many pixels the fork gets wrong if this same outline sits there. Press anywhere to move it.</p>
+    <div class="map"><canvas id="map" width="480" height="480" tabindex="0" role="img" aria-label="Share of pixels misread for this outline at each place in the image"></canvas>
+      <div><p id="mapread" aria-live="polite"></p><div class="ramp" aria-hidden="true"></div><div class="rampl"><span>0%</span><span>misread</span><span id="rampmax">100%</span></div></div></div>
+  </div>
+</section>
+
+<section>
+  <h2>On 878 radiologist outlines</h2>
+  <p>I took one nodule from every scan in the public LIDC-IDRI collection that has one, by a rule I committed before measuring. A script then drew each outline with the mouse in the fork's own contour tool, in a browser, and the fork and the fixed fork each read the result.</p>
+  <div class="tiles">
+    <div><b id="t50"></b><span>of <span class="n"></span> have a mean that is off by more than 50 HU</span></div>
+    <div><b id="tl"></b><span>median error on the left half of the image</span></div>
+    <div><b id="tr"></b><span>median error on the right half of the image</span></div>
+    <div><b id="tm"></b><span>of <span class="n"></span> report a different minimum HU</span></div>
+  </div>
+  <div class="plot">
+    <div class="dots"><canvas id="dots" width="1040" height="1040" role="img" aria-label="Every nodule at its place in the image, lighter where the mean HU is further off"></canvas><div id="tip" hidden></div></div>
+    <div>
+      <p>Every dot is one nodule at its place in the 512 by 512 image. Lighter means a larger error in the mean. The errors gather below the diagonal, where x is smaller than y, because there a sloped edge to the left of a pixel gets counted as if it were to the right.</p>
+      <div class="ramp" aria-hidden="true"></div><div class="rampl"><span>0</span><span>HU off in the mean</span><span>150 or more</span></div>
+      <table id="tab"><thead><tr><th scope="col">Mean off by more than</th><th scope="col">Outlines</th></tr></thead><tbody></tbody></table>
+      <p class="small">A second run with other zoom levels and pan positions gave 270 of 877 over 50 HU. <a href="study.json">All values</a></p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>The cause is two lines</h2>
+  <pre><code><span class="c">// src/util/freehand/pointInFreehand.js</span>
+<span class="d">- if (Math.sign(lPointY.gradient) * point.y > lPointY.value) {</span>
+<span class="a">+ if (Math.sign(lPointY.gradient) * point.y > Math.sign(lPointY.gradient) * lPointY.value) {</span>
+
+<span class="d">-   value: lp1.x + dydx * (point.x - lp1.x),</span>
+<span class="a">+   value: lp1.y + dydx * (point.x - lp1.x),</span></code></pre>
+  <p>The height of an edge starts from an x where it needs a y, and edges that slope the other way are compared with the wrong sign. I put <a href="https://github.com/cornerstonejs/cornerstoneTools/commit/b43d373049f98dab5f8303abce23e3ae06a56bd2">their commit</a> on top of the fork's master with its author kept, and added ten tests that move one shape around the image. Eight of the ten fail on master and all pass with the fix. The shapes in the current tests have no sloped edges, so they could not notice.</p>
+  <p><a class="go" href="https://github.com/altis-labs/cornerstoneTools/compare/master...RobOHt:cornerstoneTools:fix/contour-hu-stats">See the fix as a pull request would show it</a></p>
+  <h3>A second, smaller problem that upstream still has</h3>
+  <p>A contour's box starts between pixels. The tool rounds it to fetch the values but tests the unrounded corner of each pixel, so the answer can come from up to a pixel away. After the 2020 fix, <span id="after"></span> of <span class="n"></span> outlines are still more than 50 HU from the mean of the pixels whose centre is inside. That is the third column above, on <a href="https://github.com/RobOHt/cornerstoneTools/tree/fix/contour-hu-stats-pixel-centres">its own branch</a>, since it is a choice about convention as much as a bug.</p>
+</section>
+
+<section>
+  <h2>What this does not say</h2>
+  <ul>
+    <li>I can see the public fork and not Nota. If Nota works out its contour statistics somewhere else, nobody sees these numbers.</li>
+    <li>It has nothing to do with IPRO. A contour's HU statistics are a separate thing from a model that reads the scan.</li>
+    <li>Lengths, areas and the ellipse tool do not use this function. The segmentation scissors use another one that is right.</li>
+    <li>Two of 880 outlines did not close when drawn by the script and are left out. Three more scans could not be downloaded.</li>
+  </ul>
+  <p class="small">CT slices and outlines are from <a href="https://doi.org/10.7937/K9/TCIA.2015.LO9QL9SX">LIDC-IDRI</a> (Armato et al., The Cancer Imaging Archive), <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>, converted from DICOM to plain HU values. cornerstoneTools is MIT licensed. This page is not made by or connected with Altis Labs, and it is not for clinical use.</p>
+</section>
+</main>
+<script src="lib/hammer.js"></script><script src="lib/cornerstone.min.js"></script><script src="lib/cornerstoneMath.min.js"></script>
+<script src="lib/tools-B.js"></script><script>window.TB=window.cornerstoneTools</script>
+<script src="lib/tools-C.js"></script><script>window.TC=window.cornerstoneTools</script>
+<script src="lib/tools-A.js"></script><script>window.TA=window.cornerstoneTools</script>
+<script src="app.js"></script>
+</body>
+</html>

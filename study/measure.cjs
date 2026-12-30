@@ -1,13 +1,13 @@
 // Draw every outline of the sample with the mouse in the real FreehandRoi tool of build A
-// (their master), then let builds B and C read the same points. usage: measure.cjs <site> <out.json> [limit]
-const {webkit}=require('/Users/robin/Tools/playwright-mcp/node_modules/playwright-core');
+// (their master), then let builds B and C read the same points. usage: measure.cjs <site> <out.json> [limit] [seed]
+const {webkit}=require(process.env.PLAYWRIGHT||'playwright-core');
 const http=require('http'),fs=require('fs'),path=require('path');
-const [,,site,out,limit]=process.argv,WORKERS=6;
+const [,,site,out,limit,seed=0]=process.argv,WORKERS=6;
 const srv=http.createServer((q,r)=>{const f=path.join(site,decodeURIComponent(q.url.split('?')[0]));fs.readFile(f,(e,b)=>{r.writeHead(e?404:200,{'content-type':f.endsWith('html')?'text/html':f.endsWith('js')?'text/javascript':'application/octet-stream'});r.end(b)})});
 (async()=>{await new Promise(k=>srv.listen(0,k));const base='http://localhost:'+srv.address().port;
 const meta=JSON.parse(fs.readFileSync(site+'/raw/meta.json')).slice(0,+limit||1e9);let next=0;const rows=[];const t0=Date.now();
 await Promise.all([...Array(WORKERS)].map(async()=>{const b=await webkit.launch();
-  const open=async v=>{const p=await b.newPage({viewport:{width:768,height:768}});p.on('pageerror',e=>console.log(v,'pageerror',e.message.slice(0,200)));await p.goto(base+'/draw.html?v='+v);return p};
+  const open=async v=>{const p=await b.newPage({viewport:{width:768,height:768}});p.on('pageerror',e=>console.log(v,'pageerror',e.message.slice(0,200)));await p.goto(base+'/draw.html?v='+v+'&seed='+seed);return p};
   const B=await open('B'),C=await open('C'),A=await open('A');
   while(next<meta.length){const m=meta[next++];
     const path=await A.evaluate(m=>show(m,scaleOf(m)),m);
