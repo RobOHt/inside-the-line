@@ -11,7 +11,7 @@
 <body>
 <header>
   <p class="who">Robin Zhong, December 2026. <a href="https://github.com/RobOHt/inside-the-line">Code and data</a></p>
-  <h1>The same outline reads different HU depending on where it sits in the image</h1>
+  <h1>The same outline counts different pixels depending on where it sits in the image</h1>
   <p class="lead">The public <a href="https://github.com/altis-labs/cornerstoneTools">altis-labs fork of cornerstoneTools</a> decides which pixels are inside a contour with a function that upstream partly corrected in January 2020. The fork branched off six weeks before that. Below is a real CT slice with a radiologist's outline, read by the fork as it is on GitHub today and by the same fork with the fix.</p>
 </header>
 
@@ -79,7 +79,7 @@
 <span class="a">+ return y1 &lt;= yp !== y2 &lt;= yp;</span></code></pre>
   <p>The first two are upstream's. The height of an edge starts from an x where it needs a y, and edges that slope the other way are compared with the wrong sign. I put <a href="https://github.com/cornerstonejs/cornerstoneTools/commit/b43d373049f98dab5f8303abce23e3ae06a56bd2">their commit</a> on top of the fork's master with its author kept.</p>
   <p>The third is mine, and upstream still has the bug. A row of pixels that passes exactly through a point of the outline does not see the edges on either side of it. The points sit on whole screen pixels, so at a zoom of 1x or 2x this happens all the time. I drew the same outlines at exactly 2x, and with upstream's fix alone 757 of 878 lost more than half of their pixels. That is close to the worst case, because these outlines step from pixel to pixel and have a point on nearly every row.</p>
-  <p>I added 17 tests. 13 of them fail on master, 4 fail with upstream's fix alone, and all pass on the branch. The shapes in the current tests have no sloped edges and no point on a row, so they could not notice.</p>
+  <p>I added 17 tests. 13 of them fail on master, 4 fail with upstream's fix alone, and all pass on the branch. The shapes in the current tests have no sloped edges. One does have points on a row and loses 15 of its 75 pixels, but its test only checked the mean, which stays the same by chance. It now checks the count too.</p>
   <p><a class="go" href="https://github.com/altis-labs/cornerstoneTools/compare/master...RobOHt:cornerstoneTools:fix/contour-hu-stats">See the fix as a pull request would show it</a></p>
   <h3>A question of convention</h3>
   <p>A contour's box starts between pixels. The tool rounds it to fetch the values but tests the unrounded corner of each pixel, so the answer can come from up to a pixel away. With all three lines fixed, <span id="after"></span> of <span class="n"></span> outlines are still more than 50 HU from the mean of the pixels whose centre is inside. That is the third column above, on <a href="https://github.com/RobOHt/cornerstoneTools/tree/fix/contour-hu-stats-pixel-centres">its own branch</a>, since it is a choice as much as a bug.</p>
@@ -89,7 +89,7 @@
   <h2>What this does not say</h2>
   <ul>
     <li>I can see the public fork and not Nota. If Nota works out its contour statistics somewhere else, nobody sees these numbers.</li>
-    <li>The fork hides the box with these statistics by default. The wrong values are still worked out and stored with every contour, so they matter only if something reads or saves them.</li>
+    <li>The fork hides the box with these statistics by default. The wrong values are still worked out and stored with each finished contour on a CT slice, so they matter only if something reads or saves them.</li>
     <li>It has nothing to do with IPRO. A contour's HU statistics are a separate thing from a model that reads the scan.</li>
     <li>Lengths, areas and the ellipse tool do not use this function. The segmentation scissors use another one without this bug.</li>
     <li>Two of 880 outlines did not close when drawn by the script and are left out. Three more scans could not be downloaded.</li>

@@ -102,10 +102,8 @@ el.addEventListener('cornerstoneimagerendered', marks);
 // The same outline placed all over the image, read by the fork's own function
 const G = 24, KEEP = 12;
 function wrongShare(P) {
-  let wrong = 0, n = 0; const xs = P.map(p => p.x), ys = P.map(p => p.y), l = Math.min(...xs), r = Math.max(...xs), t = Math.min(...ys), b = Math.max(...ys);
-  const step = Math.max(1, (r - l) / 16, (b - t) / 16);
-  for (let y = t + step * .37; y < b; y += step) for (let x = l + step * .41; x < r; x += step) { const q = { x, y }, a = inPoly.A(P, q), g = inPoly.B(P, q); n += a || g; wrong += a !== g; }
-  return n ? wrong / n : 0;
+  const a = mask('A', P), b = mask('B', P); let same = 0; a.forEach(i => { if (b.has(i)) same++; });
+  const all = a.size + b.size - same; return all ? 1 - same / all : 0;
 }
 const middle = P => { const xs = P.map(p => p.x), ys = P.map(p => p.y); return [(Math.min(...xs) + Math.max(...xs)) / 2, (Math.min(...ys) + Math.max(...ys)) / 2]; };
 const at = (P, x, y) => { const [cx, cy] = middle(P); return P.map(p => ({ x: p.x + x - cx, y: p.y + y - cy })); };

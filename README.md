@@ -8,7 +8,7 @@ The contour tool in the public [altis-labs fork of cornerstoneTools](https://git
 
 ## What I measured
 
-One radiologist outline from each LIDC-IDRI scan that has one, 878 in all. A script drew each with the mouse in the fork's own FreehandRoi tool, in a browser, and the fork and the fixed fork each read the result.
+One radiologist outline from each of the 883 LIDC-IDRI scans that have one. Three scans could not be downloaded and two outlines did not close, which leaves 878. A script drew each with the mouse in the fork's own FreehandRoi tool, in a browser, and the fork and the fixed fork each read the result.
 
 | | Outlines |
 |---|---|
@@ -22,18 +22,19 @@ These were drawn at 4.4x to 9.6x zoom. At 1.5x to 4x it was 248 of 878 over 50 H
 
 ## The fix
 
-* [`fix/contour-hu-stats`](https://github.com/altis-labs/cornerstoneTools/compare/master...RobOHt:cornerstoneTools:fix/contour-hu-stats) has upstream's commit with its author kept, and one more line for rows that pass exactly through a point of the outline. Upstream still has that bug. Drawn at exactly 2x with upstream's fix alone, 757 of 878 lost more than half of their pixels, which is close to the worst case because these outlines have a point on nearly every row. Of the 17 new tests 13 fail on master, 4 fail with upstream's fix alone, and all pass on the branch.
+* [`fix/contour-hu-stats`](https://github.com/altis-labs/cornerstoneTools/compare/master...RobOHt:cornerstoneTools:fix/contour-hu-stats) has upstream's commit with its author kept, and one more line for rows that pass exactly through a point of the outline. Upstream still has that bug. Drawn at exactly 2x with upstream's fix alone, 757 of 878 lost more than half of their pixels, which is close to the worst case because these outlines have a point on nearly every row. Of the 17 new tests 13 fail on master, 4 fail with upstream's fix alone, and all pass on the branch. One old test checks the pixel count now as well.
 * [`fix/contour-hu-stats-pixel-centres`](https://github.com/RobOHt/cornerstoneTools/tree/fix/contour-hu-stats-pixel-centres) also reads whole pixels at their centres. Without it, 130 of 878 outlines are more than 50 HU from the mean of the pixels whose centre is inside.
 
 The repository's own 312 tests pass on master, and they pass on both branches together with the new ones, 329 and 330. The fork no longer ships jest, so I ran them with jest 29 and `canvas` installed beside it.
 
 ## What this does not say
 
-I can see the public fork and not Nota, so I do not know whether anybody sees these numbers. The fork hides the box with these statistics by default, and still works them out and stores them with every contour. It has nothing to do with IPRO. Lengths, areas, the ellipse tool and the segmentation scissors do not use this function. The page is not connected with Altis Labs and is not for clinical use.
+I can see the public fork and not Nota, so I do not know whether anybody sees these numbers. The fork hides the box with these statistics by default, and still works them out and stores them with each finished contour on a CT slice. It has nothing to do with IPRO. Lengths, areas, the ellipse tool and the segmentation scissors do not use this function. The page is not connected with Altis Labs and is not for clinical use.
 
 ## Run it again
 
 ```bash
+npm i playwright-core && npx playwright-core install webkit
 python3 -m http.server 8099 -d docs          # the page, at http://localhost:8099
 node study/uat.cjs http://localhost:8099/    # every flow, desktop and phone, in WebKit
 python3 study/check_numbers.py               # every number in this file and on the page against the data
